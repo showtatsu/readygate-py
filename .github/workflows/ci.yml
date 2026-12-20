@@ -41,3 +41,28 @@ jobs:
           sudo readygate status | grep 'Listener:      OFFLINE'
           sudo readygate events -n 0
           sudo journalctl -u readygate --no-pager | tail -20
+  container:
+    # Build the image and check switching and state across re-creation.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t readygate --build-arg VERSION=ci .
+      - name: Run the container and switch it
+        run: |
+          run() { docker run -d --name rg --network host -v rg-state:/var/lib/readygate readygate; sleep 2; }
+          rg() { docker exec rg readygate "$@"; }
+          probe() { python3 tools/rgprobe.py --duration 2 --interval 0.05; }
+          run
+          rg status || test $? -eq 3   # new volume: no state, OFFLINE
+          rg online
+          probe
+          rg offline
+          ! probe
+          docker rm -f rg
+          run                          # re-created container keeps OFFLINE
+          rg status | grep 'Listener:      OFFLINE'
+          rg online
+          docker restart rg && sleep 2
+          rg status | grep 'Listener:      ONLINE'
+          probe
+          docker logs rg

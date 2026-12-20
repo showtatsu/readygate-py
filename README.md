@@ -51,6 +51,52 @@ From source: `make build && sudo make install`, then the `systemd-sysusers`,
 A fresh install has no state file, so ReadyGate starts **OFFLINE**. Run
 `sudo readygate online` when the server is ready to receive traffic.
 
+## Running in a container
+
+A `Dockerfile` is included. The image runs `readygate serve` as an
+unprivileged user with `LANG=C`, keeps the state file on a volume, and needs
+only the Python standard library.
+
+```sh
+docker build -t readygate --build-arg VERSION=v0.1.0 .
+docker run -d --name readygate --network host --restart always \
+    -v readygate-state:/var/lib/readygate readygate
+docker exec readygate readygate online
+docker exec readygate readygate status
+```
+
+Or with Compose (`compose.yaml` uses the same settings):
+
+```sh
+docker compose up -d
+docker compose exec readygate readygate online
+```
+
+**Use `--network host`.** Do not publish the port with `-p`. With `-p`,
+Docker's port proxy (and the port forwarders of rootless Docker and Podman)
+accepts the TCP connection on the host even while ReadyGate is OFFLINE, so a
+BIG-IP TCP monitor can still succeed, and the source addresses ReadyGate sees
+are the proxy's, not BIG-IP's. Both were checked: with `-p`, a connection to
+the published port succeeded while ReadyGate was OFFLINE.
+
+- **State across restarts:** the state file is in the
+  `/var/lib/readygate` volume, so the last ONLINE/OFFLINE change survives
+  `docker restart`, re-creating the container and host reboots
+  (`--restart always`). A new, empty volume starts OFFLINE. If you use a
+  bind mount instead of a named volume, make the directory writable by the
+  container user (`docker run --rm --entrypoint id readygate` shows its uid).
+- **Configuration:** the image contains the default
+  `/etc/readygate/readygate.conf`. To change it, mount your own file there
+  (`-v /etc/readygate/readygate.conf:/etc/readygate/readygate.conf:ro`). Keep
+  `control_socket` inside the container so that `docker exec readygate
+  readygate ...` works.
+- **Logs:** events go to the container log (`docker logs readygate`). Like
+  the journal, a stuck or slow log driver cannot delay the monitor response.
+- **Health check:** the container is healthy while the daemon answers admin
+  commands, in both ONLINE and OFFLINE. It does not mean ONLINE.
+- **Stopping:** `docker stop` sends SIGTERM; the listener closes and the
+  state file is left unchanged, as with systemd.
+
 ## BIG-IP side
 
 Create a TCP monitor (or tcp_half_open) whose alias port is the ReadyGate port
