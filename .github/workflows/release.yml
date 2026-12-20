@@ -1,0 +1,38 @@
+name: release
+on:
+  # Runs when a v* tag is pushed, including a tag created by "Publish release"
+  # in the GitHub UI.
+  push:
+    tags: ['v*']
+  # Build and attach files for an existing tag by hand.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to build and publish (for example v0.1.0)'
+        required: true
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.9'
+      - run: make lint test e2e PYTHON=python
+      - run: make dist VERSION="$TAG"
+      - name: Publish release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.tar.gz dist/*.sha256 --clobber
+          elif ! gh release create "$TAG" dist/*.tar.gz dist/*.sha256 --title "$TAG" --generate-notes; then
+            gh release upload "$TAG" dist/*.tar.gz dist/*.sha256 --clobber
+          fi
