@@ -1,0 +1,37 @@
+[Unit]
+Description=ReadyGate BIG-IP monitor responder
+Documentation=https://github.com/showtatsu/readygate-py
+After=network.target
+
+[Service]
+Type=exec
+ExecStart=/usr/local/bin/readygate serve --config /etc/readygate/readygate.conf
+Restart=always
+RestartSec=1s
+User=readygate
+Group=readygate
+Environment=LANG=C LC_ALL=C PYTHONDONTWRITEBYTECODE=1
+UMask=0007
+RuntimeDirectory=readygate
+RuntimeDirectoryMode=0750
+StateDirectory=readygate
+StateDirectoryMode=0750
+# Keep the responder alive under memory pressure and allow many sockets.
+OOMScoreAdjust=-500
+LimitNOFILE=65536
+# Uncomment if the monitor port is below 1024.
+#AmbientCapabilities=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

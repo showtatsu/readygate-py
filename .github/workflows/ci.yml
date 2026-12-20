@@ -1,0 +1,43 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    # Official Python images, so the oldest supported version (3.9) is
+    # tested even when the runner OS no longer ships it.
+    container: python:${{ matrix.python }}
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.9', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install ruff
+      - run: make lint test e2e PYTHON=python3
+  systemd:
+    # Install the built file as a real systemd service and use it.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make build
+      - run: sudo make install
+      - run: systemd-analyze verify /etc/systemd/system/readygate.service
+      - name: Start the service and switch it
+        run: |
+          sudo systemd-sysusers
+          sudo systemctl daemon-reload
+          sudo systemctl start readygate
+          sleep 1
+          sudo readygate status || test $? -eq 3   # fresh install: no state, OFFLINE
+          sudo readygate online
+          bin/rgprobe --workers 2 --interval 0.05 --duration 3
+          sudo readygate offline
+          ! bin/rgprobe --duration 1
+          sudo systemctl restart readygate
+          sleep 1
+          sudo readygate status | grep 'Listener:      OFFLINE'
+          sudo readygate events -n 0
+          sudo journalctl -u readygate --no-pager | tail -20
