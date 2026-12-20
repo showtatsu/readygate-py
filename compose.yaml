@@ -1,0 +1,18 @@
+# Run ReadyGate in a container: docker compose up -d
+# Admin commands: docker compose exec readygate readygate status|online|offline|events
+services:
+  readygate:
+    build: .
+    image: readygate:latest
+    # Host networking: the monitor port is the host's own port, so OFFLINE
+    # really refuses connections and BIG-IP source addresses are seen as-is.
+    # See "Running in a container" in README.md for why -p is not used.
+    network_mode: host
+    restart: always
+    volumes:
+      - readygate-state:/var/lib/readygate
+      # Optional: your own configuration.
+      # - ./readygate.conf:/etc/readygate/readygate.conf:ro
+    stop_grace_period: 5s
+volumes:
+  readygate-state:

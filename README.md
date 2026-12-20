@@ -65,6 +65,13 @@ docker exec readygate readygate online
 docker exec readygate readygate status
 ```
 
+Or with Compose (`compose.yaml` uses the same settings):
+
+```sh
+docker compose up -d
+docker compose exec readygate readygate online
+```
+
 **Use `--network host`.** Do not publish the port with `-p`. With `-p`,
 Docker's port proxy (and the port forwarders of rootless Docker and Podman)
 accepts the TCP connection on the host even while ReadyGate is OFFLINE, so a
