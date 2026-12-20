@@ -6,16 +6,17 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # Official Python images, so the oldest supported version (3.9) is
+    # tested even when the runner OS no longer ships it.
+    container: python:${{ matrix.python }}
     strategy:
+      fail-fast: false
       matrix:
         python: ['3.9', '3.12']
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
       - run: pip install ruff
-      - run: make lint test e2e PYTHON=python
+      - run: make lint test e2e PYTHON=python3
   systemd:
     # Install the built file as a real systemd service and use it.
     runs-on: ubuntu-latest
